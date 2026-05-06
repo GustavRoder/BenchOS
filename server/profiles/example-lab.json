@@ -1,0 +1,67 @@
+{
+  "meta": {
+    "id": "example-lab",
+    "version": "1"
+  },
+  "branding": {
+    "organizationName": "Example Lab"
+  },
+  "notebook": {
+    "rootFolderName": "Example Lab",
+    "templatesFolderName": "Templates",
+    "sharedTemplatesFolderName": "Shared",
+    "legacyTemplateRootAliases": ["Example Lab Templates"],
+    "defaultUnfiledRoot": "Example Lab"
+  },
+  "auth": {
+    "seedAdmin": {
+      "enabled": true,
+      "name": "Example Admin",
+      "email": "admin@example.invalid",
+      "nameEnvVar": "ADMIN_NAME",
+      "emailEnvVar": "ADMIN_EMAIL",
+      "passwordEnvVar": "ADMIN_PASSWORD",
+      "defaultPassword": null
+    },
+    "signupRequestNotificationEmails": [],
+    "passwordResetFromEmail": null,
+    "passwordResetSubject": "BenchOS temporary password",
+    "signupApprovalSubject": "Your BenchOS account is ready",
+    "signupDenialSubject": "BenchOS access request update"
+  },
+  "registry": {
+    "kinds": [
+      { "key": "primers", "label": "Primers", "enabled": true },
+      { "key": "plasmid", "label": "Plasmid", "enabled": true },
+      { "key": "expression", "label": "Expression", "enabled": true },
+      { "key": "protein_preparation", "label": "Protein preparation", "enabled": true },
+      { "key": "cryo_em_grid", "label": "Cryo-EM Grid", "enabled": true },
+      { "key": "papers", "label": "Papers", "enabled": true },
+      { "key": "cell_line", "label": "Cell line", "enabled": true },
+      { "key": "instrument", "label": "Instrument", "enabled": true }
+    ],
+    "naming": {}
+  },
+  "agent": {
+    "builtInSharedSkills": [
+      {
+        "name": "benchos-standard",
+        "description": "Standard BenchOS workflow: workspace management, memory persistence, and BenchOS API execution via benchos-cli.",
+        "relativePath": "benchos-standard",
+        "source": "builtin:server/agent_runtime/skills/benchos-standard",
+        "version": "1",
+        "required": true
+      },
+      {
+        "name": "benchos-cli",
+        "description": "BenchOS CLI command reference and workflow patterns.",
+        "relativePath": "benchos-cli",
+        "source": "builtin:server/agent_runtime/skills/benchos-cli",
+        "version": "1",
+        "required": true
+      }
+    ],
+    "defaultCapabilityPacks": ["bash-basic", "node-basic", "python-basic"]
+  }
+}
+  

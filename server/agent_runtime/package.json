@@ -1,0 +1,10 @@
+{
+  "name": "labbook-agent-runtime",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@mariozechner/pi-ai": "0.56.2",
+    "@mariozechner/pi-coding-agent": "0.56.2",
+    "pdf-parse": "^1.1.1"
+  }
+}
