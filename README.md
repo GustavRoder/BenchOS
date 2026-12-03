@@ -1,5 +1,7 @@
 # BenchOS
 
+Forked by Gustav Roder on 2026-Dec-03
+
 BenchOS is a local-first workspace for research labs and individual scientists. It combines a lab notebook, registry, storage tracking, equipment scheduling, sequence tools, scientific utilities, and an optional assistant runtime in one self-hosted application.
 
 This repository is the public V1 source release. It is intentionally blank: it contains no runtime database, uploads, logs, backups, private profile, API keys, personal accounts, or lab-specific data. Start from this repository to create your own BenchOS installation.
