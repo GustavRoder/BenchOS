@@ -70,7 +70,7 @@ const expressionFields: RegistryField[] = [
 ];
 
 const proteinFields: RegistryField[] = [
-  { id: "sequence", label: "Sequence" }
+  { id: "proteinChains", label: "Chains" }
 ];
 
 const primerFields: RegistryField[] = [
@@ -199,6 +199,10 @@ export function getRegistryFieldValue(item: RegistryItem, field: string, registr
       return meta.sequenceAA ?? "";
     case "sequence":
       return meta.sequence ?? "";
+    case "proteinChains":
+      return Array.isArray(meta.proteinChains)
+        ? meta.proteinChains.map((chain) => `${chain.name}: ${chain.sequence}`).join("\n")
+        : "";
     case "uniprotId":
       return meta.uniprotId ?? "";
     case "complexMembers":

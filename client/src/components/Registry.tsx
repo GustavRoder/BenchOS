@@ -233,6 +233,11 @@ type ComplexMemberRow = {
   stoichiometry: string;
 };
 
+type ProteinChainRow = {
+  name: string;
+  sequence: string;
+};
+
 type TrackItemRow = {
   label: string;
   position: string;
@@ -1191,6 +1196,7 @@ export default function Registry({
   const [sequenced, setSequenced] = useState(false);
   const [sequenceAA, setSequenceAA] = useState("");
   const [proteinSequence, setProteinSequence] = useState("");
+  const [proteinChains, setProteinChains] = useState<ProteinChainRow[]>([{ name: "", sequence: "" }]);
   const [comments, setComments] = useState("");
   const [uniprotId, setUniprotId] = useState("");
   const [complexMembers, setComplexMembers] = useState<ComplexMemberRow[]>([]);
@@ -2575,6 +2581,22 @@ export default function Registry({
         }
       }
     }
+    if (kind === "Protein") {
+      if (proteinChains.length === 0) {
+        setError("Add at least one protein chain.");
+        return;
+      }
+      const missingName = proteinChains.find((chain) => !chain.name.trim());
+      if (missingName) {
+        setError("Each protein chain must have a name.");
+        return;
+      }
+      const missingSequence = proteinChains.find((chain) => !chain.sequence.trim());
+      if (missingSequence) {
+        setError("Each protein chain must have an amino acid sequence.");
+        return;
+      }
+    }
     if (kind === "Protein preparation") {
       if (concentrationMgMl.trim()) {
         const value = Number(concentrationMgMl);
@@ -2861,7 +2883,13 @@ export default function Registry({
     const metadata =
       kind === "Protein"
         ? applyHierarchyMetadata({
-            sequence: textValue(proteinSequence)
+            proteinChains: proteinChains
+              .map((chain) => ({
+                name: chain.name.trim(),
+                sequence: chain.sequence.trim()
+              }))
+              .filter((chain) => chain.name && chain.sequence),
+            sequence: textValue(proteinChains[0]?.sequence ?? proteinSequence)
           })
         : kind === "Plasmid"
         ? applyHierarchyMetadata(
@@ -3132,6 +3160,7 @@ export default function Registry({
     setSequenced(false);
     setSequenceAA("");
     setProteinSequence("");
+    setProteinChains([{ name: "", sequence: "" }]);
     setUniprotId("");
     setComplexMembers([]);
     setComments("");
@@ -3409,6 +3438,9 @@ export default function Registry({
     setSequenced(Boolean(meta.sequenced));
     setSequenceAA(meta.sequenceAA ?? "");
     setProteinSequence(meta.sequence ?? "");
+    setProteinChains(
+      hydrateProteinChains(meta.proteinChains as any[] | undefined, typeof meta.sequence === "string" ? meta.sequence : "")
+    );
     setUniprotId(meta.uniprotId ?? "");
     setComplexMembers(hydrateComplexMembers(meta.complexMembers as any[] | undefined));
     setComments(meta.comments ?? "");
@@ -3765,6 +3797,11 @@ export default function Registry({
     stoichiometry: ""
   });
 
+  const createProteinChainRow = (): ProteinChainRow => ({
+    name: "",
+    sequence: ""
+  });
+
   const hydrateDomainRows = (input: any[] | undefined) =>
     Array.isArray(input)
       ? input.map((domain: any) => ({
@@ -3796,6 +3833,20 @@ export default function Registry({
           }))
           .filter((member) => member.name || member.uniprotId || member.stoichiometry)
       : [];
+
+  const hydrateProteinChains = (input: any[] | undefined, legacySequence: string): ProteinChainRow[] => {
+    if (Array.isArray(input) && input.length > 0) {
+      return input
+        .map((chain: any) => ({
+          name: typeof chain?.name === "string" ? chain.name : "",
+          sequence: typeof chain?.sequence === "string" ? chain.sequence : ""
+        }))
+        .filter((chain) => chain.name || chain.sequence);
+    }
+    return legacySequence.trim()
+      ? [{ name: "Chain A", sequence: legacySequence }]
+      : [{ name: "", sequence: "" }];
+  };
 
   const updateDomain = (index: number, field: keyof DomainRow, value: string) => {
     setDomainsAutoSource(null);
@@ -3845,6 +3896,14 @@ export default function Registry({
 
   const addComplexMember = () => setComplexMembers((prev) => [...prev, createComplexMemberRow()]);
   const removeComplexMember = (index: number) => setComplexMembers((prev) => prev.filter((_, idx) => idx !== index));
+
+  const updateProteinChain = (index: number, field: keyof ProteinChainRow, value: string) => {
+    setProteinChains((prev) =>
+      prev.map((row, idx) => (idx === index ? { ...row, [field]: value } : row))
+    );
+  };
+  const addProteinChain = () => setProteinChains((prev) => [...prev, createProteinChainRow()]);
+  const removeProteinChain = (index: number) => setProteinChains((prev) => prev.filter((_, idx) => idx !== index));
 
   const renderTrackEditor = (
     title: string,
@@ -4361,7 +4420,13 @@ export default function Registry({
     ],
     Protein: [
       { id: "name", label: "Name", width: "minmax(220px, 1.55fr)", minWidth: 220, alwaysVisible: true, renderCell: renderRegistryPrimaryCell },
-      { id: "sequence", label: "Sequence", width: "minmax(300px, 2fr)", minWidth: 300, wrap: true, renderCell: (item) => item.metadata?.sequence || "—" },
+      { id: "proteinChains", label: "Chains", width: "minmax(300px, 2fr)", minWidth: 300, wrap: true, renderCell: (item) => {
+        const chains = item.metadata?.proteinChains;
+        if (Array.isArray(chains) && chains.length > 0) {
+          return chains.map((chain) => `${chain.name}: ${chain.sequence}`).join(" • ");
+        }
+        return item.metadata?.sequence || "—";
+      } },
       { id: "added", label: "Added", width: "8rem", minWidth: 96, renderCell: (item) => new Date(item.createdAt).toLocaleDateString() },
       { id: "actions", label: "Actions", width: "16rem", minWidth: 210, className: "registry-row-cell-actions", renderCell: renderRegistryActionsCell }
     ],
@@ -4482,7 +4547,7 @@ export default function Registry({
 
   const splitViewPriorityColumnIdsByTab: Record<string, string[]> = {
     All: ["kind", "description"],
-    Protein: ["sequence"],
+    Protein: ["proteinChains"],
     Plasmid: ["plasmidId", "insert", "backbone", "resistance", "status"],
     "Protein preparation": ["plasmidRefId", "complexMembers", "concentrationMgMl", "storageBuffer", "location"],
     Expression: ["expressionPlasmidRefId", "expressionStrain", "startDate", "harvestDate", "location"],
@@ -5619,16 +5684,54 @@ export default function Registry({
                       </option>
                     ))}
                   </FloatingField>
-                  <FloatingField className="registry-span-3" label="Asset name" value={name} onChange={(event) => setName(event.target.value)} />
+                  <FloatingField
+                    className="registry-span-3"
+                    label={kind === "Protein" ? "Name" : "Asset name"}
+                    value={name}
+                    onChange={(event) => setName(event.target.value)}
+                  />
                 </div>
               {kind === "Protein" ? (
-                <FloatingField
-                  className="registry-span-6"
-                  label="Sequence"
-                  value={proteinSequence}
-                  onChange={(event) => setProteinSequence(event.target.value)}
-                  as="textarea"
-                />
+                <div className="registry-protein-chains registry-span-6">
+                  <div className="registry-protein-chains-header">
+                    <span>Protein chains</span>
+                    <button type="button" className="ghost small" onClick={addProteinChain}>
+                      Add chain
+                    </button>
+                  </div>
+                  {proteinChains.length === 0 ? (
+                    <button type="button" className="ghost small" onClick={addProteinChain}>
+                      Add the first chain
+                    </button>
+                  ) : (
+                    <div className="registry-protein-chains-list">
+                      {proteinChains.map((chain, index) => (
+                        <div key={`protein-chain-${index}`} className="registry-protein-chain-row">
+                          <FloatingField
+                            label={`Chain ${index + 1} name`}
+                            value={chain.name}
+                            onChange={(event) => updateProteinChain(index, "name", event.target.value)}
+                          />
+                          <FloatingField
+                            label={`Chain ${index + 1} amino acid sequence`}
+                            value={chain.sequence}
+                            onChange={(event) => updateProteinChain(index, "sequence", event.target.value)}
+                            as="textarea"
+                            rows={3}
+                          />
+                          <button
+                            type="button"
+                            className="ghost small"
+                            onClick={() => removeProteinChain(index)}
+                            disabled={proteinChains.length === 1}
+                          >
+                            Remove
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
               ) : null}
               {kind === "Plasmid" ? (
                 <>

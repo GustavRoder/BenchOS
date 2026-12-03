@@ -205,6 +205,10 @@ export type RegistryItem = {
     sequenced?: boolean;
     sequenceAA?: string;
     sequence?: string;
+    proteinChains?: {
+      name: string;
+      sequence: string;
+    }[];
     uniprotId?: string;
     complexMembers?: {
       name?: string;

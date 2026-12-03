@@ -5673,6 +5673,45 @@ select:-webkit-autofill {
   white-space: nowrap;
 }
 
+.registry-protein-chains {
+  display: grid;
+  gap: 8px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 10px;
+  background: #fdfefe;
+}
+
+.registry-protein-chains-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.registry-protein-chains-header span {
+  font-size: 12px;
+  color: var(--ink);
+}
+
+.registry-protein-chains-list {
+  display: grid;
+  gap: 10px;
+}
+
+.registry-protein-chain-row {
+  display: grid;
+  grid-template-columns: minmax(160px, 0.7fr) minmax(260px, 2fr) auto;
+  gap: 8px;
+  align-items: end;
+}
+
+@media (max-width: 900px) {
+  .registry-protein-chain-row {
+    grid-template-columns: 1fr;
+  }
+}
+
 .registry-complex-members {
   grid-column: 1 / -1;
   display: grid;

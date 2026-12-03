@@ -13620,6 +13620,14 @@ const registrySchema = z.object({
       sequenced: z.boolean().optional(),
       sequenceAA: z.string().optional(),
       sequence: z.string().optional(),
+      proteinChains: z
+        .array(
+          z.object({
+            name: z.string().min(1),
+            sequence: z.string().min(1)
+          })
+        )
+        .optional(),
       uniprotId: z.string().optional(),
       complexMembers: z.array(complexMemberSchema).optional(),
       // NEW: encoded proteins extracted from GenBank attachments
