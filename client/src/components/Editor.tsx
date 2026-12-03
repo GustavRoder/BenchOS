@@ -3917,7 +3917,7 @@ export default function Editor({
                   placeholder="Name"
                 />
                 <select value={quickRegistryKind} onChange={(event) => setQuickRegistryKind(event.target.value)}>
-                  {["Primers", "Plasmid", "Expression", "Protein preparation", "Cryo-EM Grid", "Cell line", "Instrument"].map((kind) => (
+                  {["Protein", "Primers", "Plasmid", "Expression", "Protein preparation", "Cryo-EM Grid", "Cell line", "Instrument"].map((kind) => (
                     <option key={kind} value={kind}>
                       {kind}
                     </option>

@@ -33,6 +33,7 @@ export const defaultProfile: LabProfile = {
   },
   registry: {
     kinds: [
+      { key: "protein", label: "Protein", enabled: true },
       { key: "primers", label: "Primers", enabled: true },
       { key: "plasmid", label: "Plasmid", enabled: true },
       { key: "expression", label: "Expression", enabled: true },

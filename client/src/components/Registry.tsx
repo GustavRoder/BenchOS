@@ -88,6 +88,7 @@ type RegistryProps = {
 };
 
 const kinds = [
+  "Protein",
   "Primers",
   "Plasmid",
   "Expression",
@@ -99,6 +100,7 @@ const kinds = [
 ];
 
 const KIND_COLORS: Record<string, string> = {
+  "Protein": "#a855f7",
   "Primers": "#f59e0b",
   "Plasmid": "#3b82f6",
   "Expression": "#8b5cf6",
@@ -1188,6 +1190,7 @@ export default function Registry({
   const [concentration, setConcentration] = useState("");
   const [sequenced, setSequenced] = useState(false);
   const [sequenceAA, setSequenceAA] = useState("");
+  const [proteinSequence, setProteinSequence] = useState("");
   const [comments, setComments] = useState("");
   const [uniprotId, setUniprotId] = useState("");
   const [complexMembers, setComplexMembers] = useState<ComplexMemberRow[]>([]);
@@ -2856,7 +2859,11 @@ export default function Registry({
     const normalizedPrimaryUniProt = primaryInputUniProt || primaryComplexUniProt || (isEditing ? "" : undefined);
 
     const metadata =
-      kind === "Plasmid"
+      kind === "Protein"
+        ? applyHierarchyMetadata({
+            sequence: textValue(proteinSequence)
+          })
+        : kind === "Plasmid"
         ? applyHierarchyMetadata(
             {
               plasmidId: textValue(plasmidId),
@@ -3124,6 +3131,7 @@ export default function Registry({
     setConcentration("");
     setSequenced(false);
     setSequenceAA("");
+    setProteinSequence("");
     setUniprotId("");
     setComplexMembers([]);
     setComments("");
@@ -3400,6 +3408,7 @@ export default function Registry({
     setConcentration(meta.concentrationNgUl != null ? String(meta.concentrationNgUl) : "");
     setSequenced(Boolean(meta.sequenced));
     setSequenceAA(meta.sequenceAA ?? "");
+    setProteinSequence(meta.sequence ?? "");
     setUniprotId(meta.uniprotId ?? "");
     setComplexMembers(hydrateComplexMembers(meta.complexMembers as any[] | undefined));
     setComments(meta.comments ?? "");
@@ -4350,6 +4359,12 @@ export default function Registry({
         renderCell: renderRegistryActionsCell
       }
     ],
+    Protein: [
+      { id: "name", label: "Name", width: "minmax(220px, 1.55fr)", minWidth: 220, alwaysVisible: true, renderCell: renderRegistryPrimaryCell },
+      { id: "sequence", label: "Sequence", width: "minmax(300px, 2fr)", minWidth: 300, wrap: true, renderCell: (item) => item.metadata?.sequence || "—" },
+      { id: "added", label: "Added", width: "8rem", minWidth: 96, renderCell: (item) => new Date(item.createdAt).toLocaleDateString() },
+      { id: "actions", label: "Actions", width: "16rem", minWidth: 210, className: "registry-row-cell-actions", renderCell: renderRegistryActionsCell }
+    ],
     Plasmid: [
       { id: "name", label: "Name", width: "minmax(220px, 1.6fr)", minWidth: 220, alwaysVisible: true, renderCell: renderRegistryPrimaryCell },
       { id: "plasmidId", label: "ID", width: "minmax(120px, 0.95fr)", minWidth: 120, renderCell: (item) => item.metadata?.plasmidId || "—" },
@@ -4467,6 +4482,7 @@ export default function Registry({
 
   const splitViewPriorityColumnIdsByTab: Record<string, string[]> = {
     All: ["kind", "description"],
+    Protein: ["sequence"],
     Plasmid: ["plasmidId", "insert", "backbone", "resistance", "status"],
     "Protein preparation": ["plasmidRefId", "complexMembers", "concentrationMgMl", "storageBuffer", "location"],
     Expression: ["expressionPlasmidRefId", "expressionStrain", "startDate", "harvestDate", "location"],
@@ -5605,6 +5621,15 @@ export default function Registry({
                   </FloatingField>
                   <FloatingField className="registry-span-3" label="Asset name" value={name} onChange={(event) => setName(event.target.value)} />
                 </div>
+              {kind === "Protein" ? (
+                <FloatingField
+                  className="registry-span-6"
+                  label="Sequence"
+                  value={proteinSequence}
+                  onChange={(event) => setProteinSequence(event.target.value)}
+                  as="textarea"
+                />
+              ) : null}
               {kind === "Plasmid" ? (
                 <>
                   <FloatingField

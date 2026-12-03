@@ -69,6 +69,10 @@ const expressionFields: RegistryField[] = [
   { id: "location", label: "Location" }
 ];
 
+const proteinFields: RegistryField[] = [
+  { id: "sequence", label: "Sequence" }
+];
+
 const primerFields: RegistryField[] = [
   { id: "primerId", label: "ID" },
   { id: "primerType", label: "Type" },
@@ -126,6 +130,7 @@ const cryoFields: RegistryField[] = [
 
 export function getRegistryFields(item: RegistryItem | null): RegistryField[] {
   if (!item) return baseFields;
+  if (item.kind === "Protein") return baseFields.concat(proteinFields);
   if (item.kind === "Plasmid") return baseFields.concat(plasmidFields);
   if (item.kind === "Protein preparation") return baseFields.concat(proteinPreparationFields);
   if (item.kind === "Expression") return baseFields.concat(expressionFields);
@@ -192,6 +197,8 @@ export function getRegistryFieldValue(item: RegistryItem, field: string, registr
       return meta.sequenced ? "Yes" : "No";
     case "sequenceAA":
       return meta.sequenceAA ?? "";
+    case "sequence":
+      return meta.sequence ?? "";
     case "uniprotId":
       return meta.uniprotId ?? "";
     case "complexMembers":

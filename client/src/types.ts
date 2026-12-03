@@ -204,6 +204,7 @@ export type RegistryItem = {
     concentrationNgUl?: number;
     sequenced?: boolean;
     sequenceAA?: string;
+    sequence?: string;
     uniprotId?: string;
     complexMembers?: {
       name?: string;

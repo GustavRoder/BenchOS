@@ -23,6 +23,7 @@ function downloadBlob(blob: Blob, filename: string) {
 }
 
 const TEMPLATE_KINDS = [
+  "Protein",
   "Primers",
   "Plasmid",
   "Expression",

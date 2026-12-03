@@ -13619,6 +13619,7 @@ const registrySchema = z.object({
       concentrationNgUl: z.number().optional(),
       sequenced: z.boolean().optional(),
       sequenceAA: z.string().optional(),
+      sequence: z.string().optional(),
       uniprotId: z.string().optional(),
       complexMembers: z.array(complexMemberSchema).optional(),
       // NEW: encoded proteins extracted from GenBank attachments
@@ -13990,6 +13991,14 @@ const registryImportBaseColumns: RegistryImportColumnDefinition[] = [
 ];
 
 const registryImportTemplates: RegistryImportTemplateDefinition[] = [
+  {
+    kind: "Protein",
+    label: "Protein",
+    fileName: "protein.csv",
+    columns: registryImportBaseColumns.concat([
+      { column: "sequence", label: "Sequence", type: "string", metadataKey: "sequence" }
+    ])
+  },
   {
     kind: "Primers",
     label: "Primers",
