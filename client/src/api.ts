@@ -968,6 +968,7 @@ export type SnapGenePrimerSuggestion = {
 
 export type ParseRegistrySnapgeneResponse = {
   ok: true;
+  sequence?: string;
   encodedProteins?: unknown[];
   targetProteins?: unknown[];
   targetProteinCount?: number;
@@ -2276,6 +2277,35 @@ export function createRegistryItem(
       body: JSON.stringify(payload),
     },
   );
+}
+
+export type RegistrySequenceDuplicate = {
+  id: number;
+  name: string;
+  kind: string;
+};
+
+export function checkRegistrySequenceDuplicates(
+  payload: Omit<RegistryItem, "id" | "createdAt">,
+) {
+  return request<{ duplicates: RegistrySequenceDuplicate[] }>(
+    "/api/registry/sequence-duplicates",
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+export function formatRegistrySequenceDuplicateMessage(
+  duplicates: RegistrySequenceDuplicate[],
+) {
+  const entries = duplicates
+    .slice(0, 3)
+    .map((item) => `${item.name} (${item.kind}, #${item.id})`);
+  const remaining = duplicates.length - entries.length;
+  const suffix = remaining > 0 ? ` and ${remaining} more` : "";
+  return `An identical sequence already exists in the registry: ${entries.join(", ")}${suffix}.`;
 }
 
 export function updateRegistryItem(

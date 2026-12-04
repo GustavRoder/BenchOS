@@ -22445,6 +22445,8 @@ app.post(
       const db = await getDb();
       const lookupItems = await listAccessibleRegistryLookupItems(db, user);
       const previewRows = buildRegistryImportPreviewRows(template, rowMaps, lookupItems, mapFiles);
+      populateRegistryImportMapSequences(previewRows, mapFiles);
+      markRegistryImportSequenceDuplicates(previewRows, lookupItems);
       res.json({
         kind: template.kind,
         label: template.label,
@@ -22536,8 +22538,11 @@ app.post(
       const db = await getDb();
       const lookupItems = await listAccessibleRegistryLookupItems(db, user);
       const previewRows = buildRegistryImportPreviewRows(template, rowMaps, lookupItems, mapFiles);
+      populateRegistryImportMapSequences(previewRows, mapFiles, selectedMapNames);
+      markRegistryImportSequenceDuplicates(previewRows, lookupItems);
 
       const items: Array<{ rowIndex: number; id: number; name: string; kind: string; mapAttached: string | null }> = [];
+      const sequenceCheckItems = [...lookupItems];
       const failures: Array<{ rowIndex: number; name: string; errors: string[] }> = [];
 
       for (const row of previewRows) {
@@ -22546,7 +22551,18 @@ app.post(
           continue;
         }
         try {
-          const created = await createRegistryItemRecord(db, user, row.payload as z.infer<typeof registrySchema>);
+          const created = await createRegistryItemRecord(
+            db,
+            user,
+            row.payload as z.infer<typeof registrySchema>,
+            sequenceCheckItems
+          );
+          sequenceCheckItems.push({
+            id: created.id,
+            name: row.payload.name,
+            kind: row.payload.kind,
+            metadata: row.payload.metadata ?? null
+          });
           let mapAttached: string | null = null;
           const selectedMapName = selectedMapNames[String(row.rowIndex)]?.trim() || "";
           if (selectedMapName) {
@@ -23273,6 +23289,7 @@ app.post("/api/registry/parse-snapgene", upload.single("file"), async (req, res)
 
     res.json({
       ok: true,
+      sequence: payload.seq,
       encodedProteins,
       targetProteins,
       targetProteinCount: targetProteins.length,
@@ -23408,6 +23425,15 @@ type RegistryLookupItem = {
   metadata: Record<string, unknown> | null;
 };
 
+type RegistrySequenceDuplicate = Pick<RegistryLookupItem, "id" | "name" | "kind">;
+
+class RegistryDuplicateSequenceError extends Error {
+  constructor(duplicates: RegistrySequenceDuplicate[]) {
+    super(formatRegistrySequenceDuplicateMessage(duplicates));
+    this.name = "RegistryDuplicateSequenceError";
+  }
+}
+
 type RegistryImportPreviewMapSuggestion = {
   fileName: string;
   score: number;
@@ -23457,6 +23483,119 @@ async function listAccessibleRegistryLookupItems(db: Awaited<ReturnType<typeof g
         ? (safeParseJson(row.metadata_json) as Record<string, unknown> | null)
         : null
   })) as RegistryLookupItem[];
+}
+
+function normalizeRegistrySequence(value: unknown) {
+  return typeof value === "string" ? value.replace(/\s+/g, "").toUpperCase() : "";
+}
+
+function collectRegistrySequences(kind: string, metadata: Record<string, unknown> | null) {
+  if (!metadata) return [];
+  const sequences: Array<{ molecule: "nucleotide" | "protein"; sequence: string }> = [];
+  const add = (value: unknown, molecule: "nucleotide" | "protein") => {
+    const sequence = normalizeRegistrySequence(value);
+    if (sequence) sequences.push({ molecule, sequence });
+  };
+  if (kind.trim().toLowerCase() === "protein") {
+    const chainSequences = Array.isArray(metadata.proteinChains)
+      ? metadata.proteinChains
+          .filter((chain): chain is Record<string, unknown> => Boolean(chain && typeof chain === "object"))
+          .map((chain) => normalizeRegistrySequence(chain.sequence))
+          .filter(Boolean)
+      : [];
+    add(chainSequences.length > 0 ? chainSequences.join("") : metadata.sequence, "protein");
+    return sequences;
+  }
+
+  const moleculeType =
+    typeof metadata.sequenceMoleculeType === "string" ? metadata.sequenceMoleculeType.toLowerCase() : "";
+  const sequenceMolecule =
+    moleculeType === "protein" || kind.toLowerCase() === "protein" || kind.toLowerCase() === "protein preparation"
+      ? "protein"
+      : "nucleotide";
+
+  add(metadata.sequence, sequenceMolecule);
+  add(metadata.sequenceAA, "protein");
+  add(metadata.primerSequence, "nucleotide");
+
+  if (Array.isArray(metadata.proteinChains)) {
+    for (const chain of metadata.proteinChains) {
+      if (chain && typeof chain === "object") {
+        add((chain as Record<string, unknown>).sequence, "protein");
+      }
+    }
+  }
+  if (Array.isArray(metadata.encodedProteins)) {
+    for (const protein of metadata.encodedProteins) {
+      if (protein && typeof protein === "object") {
+        add((protein as Record<string, unknown>).sequenceAA, "protein");
+      }
+    }
+  }
+
+  return Array.from(
+    new Map(sequences.map((entry) => [`${entry.molecule}:${entry.sequence}`, entry])).values()
+  );
+}
+
+function findRegistrySequenceDuplicates(
+  input: { kind: string; metadata?: Record<string, unknown> | null },
+  existingItems: RegistryLookupItem[]
+): RegistrySequenceDuplicate[] {
+  const sequenceKeys = new Set(
+    collectRegistrySequences(input.kind, input.metadata ?? null).map(
+      (entry) => `${entry.molecule}:${entry.sequence}`
+    )
+  );
+  if (sequenceKeys.size === 0) return [];
+
+  return existingItems
+    .filter((item) =>
+      collectRegistrySequences(item.kind, item.metadata).some((entry) =>
+        sequenceKeys.has(`${entry.molecule}:${entry.sequence}`)
+      )
+    )
+    .map(({ id, name, kind }) => ({ id, name, kind }));
+}
+
+function formatRegistrySequenceDuplicateMessage(duplicates: RegistrySequenceDuplicate[]) {
+  const entries = duplicates
+    .slice(0, 3)
+    .map((item) => `${item.name} (${item.kind}, #${item.id})`);
+  const remaining = duplicates.length - entries.length;
+  const suffix = remaining > 0 ? ` and ${remaining} more` : "";
+  return `An identical sequence already exists in the registry: ${entries.join(", ")}${suffix}.`;
+}
+
+async function findAccessibleRegistrySequenceDuplicates(
+  db: Awaited<ReturnType<typeof getDb>>,
+  user: AuthUser,
+  input: { kind: string; metadata?: Record<string, unknown> | null },
+  existingItems?: RegistryLookupItem[]
+) {
+  const items = existingItems ?? (await listAccessibleRegistryLookupItems(db, user));
+  return findRegistrySequenceDuplicates(input, items);
+}
+
+function markRegistryImportSequenceDuplicates(
+  rows: RegistryImportPreviewRow[],
+  existingItems: RegistryLookupItem[]
+) {
+  const knownItems = [...existingItems];
+  for (const row of rows) {
+    const duplicates = findRegistrySequenceDuplicates(row.payload, knownItems);
+    if (duplicates.length > 0) {
+      row.errors.push(formatRegistrySequenceDuplicateMessage(duplicates));
+    }
+    if (row.errors.length === 0) {
+      knownItems.push({
+        id: -row.rowIndex,
+        name: row.name,
+        kind: row.payload.kind,
+        metadata: row.payload.metadata ?? null
+      });
+    }
+  }
 }
 
 function resolveImportLookupByName(items: RegistryLookupItem[], rawName: string, expectedKind?: string) {
@@ -23765,10 +23904,41 @@ function buildRegistryImportPreviewRows(
   return previewRows;
 }
 
+function populateRegistryImportMapSequences(
+  rows: RegistryImportPreviewRow[],
+  mapFiles: Express.Multer.File[],
+  selectedMapNames: Record<string, string> = {}
+) {
+  for (const row of rows) {
+    if (row.payload.kind !== "Plasmid") continue;
+    const selectedMapName =
+      selectedMapNames[String(row.rowIndex)]?.trim() ||
+      (row.mapSuggestion?.selectedByDefault ? row.mapSuggestion.fileName : "");
+    if (!selectedMapName) continue;
+
+    const mapFile = mapFiles.find((file) => file.originalname === selectedMapName);
+    if (!mapFile) continue;
+    try {
+      const sequencePayload = buildSeqVizPayloadFromSequenceFile(
+        path.join(uploadDir, mapFile.filename),
+        mapFile.originalname
+      );
+      row.payload.metadata = {
+        ...(row.payload.metadata ?? {}),
+        sequence: sequencePayload.seq
+      };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unable to parse the plasmid map sequence.";
+      row.warnings.push(`Sequence duplicate check was skipped for "${selectedMapName}": ${message}`);
+    }
+  }
+}
+
 async function createRegistryItemRecord(
   db: Awaited<ReturnType<typeof getDb>>,
   user: AuthUser,
-  input: z.infer<typeof registrySchema>
+  input: z.infer<typeof registrySchema>,
+  sequenceCheckItems?: RegistryLookupItem[]
 ) {
   let metadata = input.metadata ?? null;
   const kindLower = input.kind.toLowerCase();
@@ -23833,6 +24003,13 @@ async function createRegistryItemRecord(
   });
   if (hierarchyError) {
     throw new Error(hierarchyError);
+  }
+  const sequenceDuplicates = await findAccessibleRegistrySequenceDuplicates(db, user, {
+    kind: input.kind,
+    metadata: metadata as Record<string, unknown> | null
+  }, sequenceCheckItems);
+  if (sequenceDuplicates.length > 0) {
+    throw new RegistryDuplicateSequenceError(sequenceDuplicates);
   }
   const now = new Date().toISOString();
   const metadataJson = metadata ? JSON.stringify(metadata) : null;
@@ -23949,6 +24126,22 @@ async function createRegistryAttachmentRecord(
   };
 }
 
+app.post("/api/registry/sequence-duplicates", async (req, res) => {
+  const authedReq = req as AuthedRequest;
+  const user = await requireUserOrKey(authedReq, res);
+  if (!user) return;
+  if (!requireScope(user, "registry:write")) {
+    return res.status(403).json({ error: "Forbidden" });
+  }
+  const parsed = registrySchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ error: parsed.error.flatten() });
+  }
+  const db = await getDb();
+  const duplicates = await findAccessibleRegistrySequenceDuplicates(db, user, parsed.data);
+  res.json({ duplicates });
+});
+
 app.post("/api/registry", async (req, res) => {
   const authedReq = req as AuthedRequest;
   const user = await requireUserOrKey(authedReq, res);
@@ -23965,6 +24158,9 @@ app.post("/api/registry", async (req, res) => {
     const result = await createRegistryItemRecord(db, user, parsed.data);
     res.json(result);
   } catch (error) {
+    if (error instanceof RegistryDuplicateSequenceError) {
+      return res.status(409).json({ error: error.message });
+    }
     const message = error instanceof Error ? error.message : "Unable to create registry item.";
     res.status(400).json({ error: message });
   }

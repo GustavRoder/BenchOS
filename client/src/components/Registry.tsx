@@ -10,6 +10,8 @@ import {
   fetchRegistryAttachments,
   fetchRegistryItem,
   fetchRegistryTablePreferences,
+  checkRegistrySequenceDuplicates,
+  formatRegistrySequenceDuplicateMessage,
   type ParseRegistrySnapgeneResponse,
   type RegistryTableColumnPreference,
   type RegistryTablePreferencesState,
@@ -1195,6 +1197,7 @@ export default function Registry({
   const [concentration, setConcentration] = useState("");
   const [sequenced, setSequenced] = useState(false);
   const [sequenceAA, setSequenceAA] = useState("");
+  const [plasmidDnaSequence, setPlasmidDnaSequence] = useState("");
   const [proteinSequence, setProteinSequence] = useState("");
   const [proteinChains, setProteinChains] = useState<ProteinChainRow[]>([{ name: "", sequence: "" }]);
   const [comments, setComments] = useState("");
@@ -2889,7 +2892,11 @@ export default function Registry({
                 sequence: chain.sequence.trim()
               }))
               .filter((chain) => chain.name && chain.sequence),
-            sequence: textValue(proteinChains[0]?.sequence ?? proteinSequence)
+            sequence: textValue(
+              proteinChains
+                .map((chain) => chain.sequence.replace(/\s+/g, ""))
+                .join("") || proteinSequence.replace(/\s+/g, "")
+            )
           })
         : kind === "Plasmid"
         ? applyHierarchyMetadata(
@@ -2904,6 +2911,7 @@ export default function Registry({
               concentrationNgUl: concentration.trim() ? Number(concentration) : undefined,
               sequenced,
               sequenceAA: textValue(sequenceAA),
+              sequence: textValue(plasmidDnaSequence),
               uniprotId: textValue(uniprotId),
             comments: textValue(comments),
             encodedProteins: encodedProteinsPayload
@@ -3040,6 +3048,13 @@ export default function Registry({
     };
     try {
       setIsSaving(true);
+      if (!editingId) {
+        const { duplicates } = await checkRegistrySequenceDuplicates(payload);
+        if (duplicates.length > 0) {
+          setError(formatRegistrySequenceDuplicateMessage(duplicates));
+          return;
+        }
+      }
       const result = editingId
         ? await onUpdate(editingId, payload)
         : await onCreate(payload);
@@ -3159,6 +3174,7 @@ export default function Registry({
     setConcentration("");
     setSequenced(false);
     setSequenceAA("");
+    setPlasmidDnaSequence("");
     setProteinSequence("");
     setProteinChains([{ name: "", sequence: "" }]);
     setUniprotId("");
@@ -3315,6 +3331,9 @@ export default function Registry({
     }
 
     const suggestions = payload?.suggestions ?? {};
+    if (kind === "Plasmid" && typeof payload.sequence === "string") {
+      setPlasmidDnaSequence(payload.sequence);
+    }
     if (!name && typeof suggestions.name === "string" && suggestions.name.trim()) {
       setName(suggestions.name.trim());
     }
@@ -3334,6 +3353,7 @@ export default function Registry({
     setSnapgeneError(null);
     setSnapgeneStatus("Parsing sequence file...");
     setSnapgeneFile(file);
+    setPlasmidDnaSequence("");
     try {
       const result = await parseRegistrySnapgene(file);
       applySnapgeneSuggestions(result);
@@ -3397,6 +3417,7 @@ export default function Registry({
     setSnapgeneStatus(null);
     setSnapgeneError(null);
     setSnapgeneFile(null);
+    setPlasmidDnaSequence("");
     setPaperImportStatus(null);
     closeConnectionPicker();
     setIsPublicEntry(Boolean(item.isPublic));
@@ -3588,6 +3609,7 @@ export default function Registry({
     setSnapgeneStatus(null);
     setSnapgeneError(null);
     setSnapgeneFile(null);
+    setPlasmidDnaSequence("");
     setPaperImportStatus(null);
     resetPaperDraft();
     setPaperImportUrl("");
