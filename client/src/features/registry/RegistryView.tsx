@@ -4,6 +4,7 @@ import type { RegistryItem } from "../../types";
 type RegistryViewProps = {
   userId: number | null;
   registry: RegistryItem[];
+  lookupItems: RegistryItem[];
   registryTotal: number;
   registryKindCounts: Record<string, number>;
   registryPage: number;
@@ -36,6 +37,7 @@ export default function RegistryView(props: RegistryViewProps) {
     <section className="registry-view content-page">
       <Registry
         items={props.registry}
+        lookupItems={props.lookupItems}
         userId={props.userId}
         total={props.registryTotal}
         kindCounts={props.registryKindCounts}

@@ -315,6 +315,7 @@ export type RegistryItem = {
     molarExtinctionCoeff?: number;
     storageBuffer?: string;
     aliquotSizeUl?: number;
+    proteinRefId?: number;
     plasmidRefId?: number;
     expressionSystem?: string;
     species?: string;

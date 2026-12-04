@@ -13,6 +13,7 @@ const HIERARCHY_STAGE_ORDER: Record<string, number> = {
   primers: 0,
   primer: 0,
   plasmid: 1,
+  protein: 2,
   expression: 2,
   "protein preparation": 3
 };

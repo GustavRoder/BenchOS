@@ -61,6 +61,7 @@ export function getRegistryFieldOptions(kind: string | null) {
   if (kind === "Protein preparation") {
     base.push(
       { id: "aliquotLabel", label: "Aliquot label" },
+      { id: "proteinRefId", label: "Theoretical Protein" },
       { id: "concentrationMgMl", label: "Concentration (mg/mL)" },
       { id: "concentrationUm", label: "Concentration (uM)" },
       { id: "a260a280", label: "A260/A280" },

@@ -62,6 +62,7 @@ import { formatRegistryValueWithUnit, getRegistryFieldValue, getRegistryFields }
 type RegistryProps = {
   userId: number | null;
   items: RegistryItem[];
+  lookupItems: RegistryItem[];
   total: number;
   kindCounts: Record<string, number>;
   page: number;
@@ -600,6 +601,9 @@ function inferDefaultParentRelation(parentKind: string | undefined, childKind: s
   const normalizedChild = childKind.trim().toLowerCase();
   if (normalizedParent === "primers" && normalizedChild === "plasmid") {
     return "feeds into";
+  }
+  if (normalizedParent === "protein" && normalizedChild === "protein preparation") {
+    return "prepared as";
   }
   return "";
 }
@@ -1158,6 +1162,7 @@ function FloatingField({
 export default function Registry({
   userId,
   items,
+  lookupItems,
   total,
   kindCounts,
   page,
@@ -1218,6 +1223,7 @@ export default function Registry({
   const [molarExtinctionCoeff, setMolarExtinctionCoeff] = useState("");
   const [storageBuffer, setStorageBuffer] = useState("");
   const [aliquotSizeUl, setAliquotSizeUl] = useState("");
+  const [proteinRefId, setProteinRefId] = useState("");
   const [plasmidRefId, setPlasmidRefId] = useState("");
   const [expressionSystem, setExpressionSystem] = useState("");
   const [species, setSpecies] = useState("");
@@ -1532,6 +1538,10 @@ export default function Registry({
   const itemsById = useMemo(() => new Map(items.map((item) => [item.id, item] as const)), [items]);
 
   const plasmidOptions = useMemo(() => items.filter((item) => item.kind === "Plasmid"), [items]);
+  const theoreticalProteinOptions = useMemo(
+    () => lookupItems.filter((item) => item.kind === "Protein"),
+    [lookupItems]
+  );
   const proteinOptions = useMemo(() => items.filter((item) => item.kind === "Protein preparation"), [items]);
   const virusOptions = useMemo(() => items.filter((item) => item.kind === "Virus"), [items]);
   const hierarchySourceItems = useMemo(
@@ -2928,6 +2938,7 @@ export default function Registry({
               molarExtinctionCoeff: molarExtinctionCoeff.trim() ? Number(molarExtinctionCoeff) : undefined,
               storageBuffer: textValue(storageBuffer),
               aliquotSizeUl: aliquotSizeUl.trim() ? Number(aliquotSizeUl) : undefined,
+              proteinRefId: proteinRefId ? Number(proteinRefId) : undefined,
               plasmidRefId: plasmidRefId ? Number(plasmidRefId) : undefined,
               expressionSystem: textValue(expressionSystem),
               species: textValue(species),
@@ -3195,6 +3206,7 @@ export default function Registry({
     setMolarExtinctionCoeff("");
     setStorageBuffer("");
     setAliquotSizeUl("");
+    setProteinRefId("");
     setPlasmidRefId("");
     setExpressionSystem("");
     setSpecies("");
@@ -3497,6 +3509,7 @@ export default function Registry({
     setMolarExtinctionCoeff(meta.molarExtinctionCoeff != null ? String(meta.molarExtinctionCoeff) : "");
     setStorageBuffer(meta.storageBuffer ?? "");
     setAliquotSizeUl(meta.aliquotSizeUl != null ? String(meta.aliquotSizeUl) : "");
+    setProteinRefId(meta.proteinRefId != null ? String(meta.proteinRefId) : "");
     setPlasmidRefId(meta.plasmidRefId != null ? String(meta.plasmidRefId) : "");
     setExpressionSystem(meta.expressionSystem ?? "");
     setSpecies(meta.species ?? "");
@@ -4464,6 +4477,11 @@ export default function Registry({
     "Protein preparation": [
       { id: "name", label: "Name", width: "minmax(220px, 1.55fr)", minWidth: 220, alwaysVisible: true, renderCell: renderRegistryPrimaryCell },
       { id: "aliquotLabel", label: "Aliquot label", width: "minmax(140px, 0.9fr)", minWidth: 140, renderCell: (item) => item.metadata?.aliquotLabel || "—" },
+      { id: "proteinRefId", label: "Protein", width: "minmax(170px, 0.9fr)", minWidth: 170, renderCell: (item) => {
+        if (item.metadata?.proteinRefId == null) return "—";
+        const linked = itemsById.get(item.metadata.proteinRefId);
+        return linked?.name || `#${item.metadata.proteinRefId}`;
+      } },
       { id: "concentrationMgMl", label: "Conc (mg/mL)", width: "minmax(120px, 0.9fr)", minWidth: 120, renderCell: (item) => item.metadata?.concentrationMgMl != null ? `${item.metadata.concentrationMgMl} mg/mL` : "—" },
       { id: "concentrationUm", label: "Conc (uM)", width: "minmax(110px, 0.9fr)", minWidth: 110, renderCell: (item) => item.metadata?.concentrationUm != null ? `${item.metadata.concentrationUm} uM` : "—" },
       { id: "a260a280", label: "A260/A280", width: "minmax(100px, 0.9fr)", minWidth: 100, renderCell: (item) => item.metadata?.a260a280 ?? "—" },
@@ -4571,7 +4589,7 @@ export default function Registry({
     All: ["kind", "description"],
     Protein: ["proteinChains"],
     Plasmid: ["plasmidId", "insert", "backbone", "resistance", "status"],
-    "Protein preparation": ["plasmidRefId", "complexMembers", "concentrationMgMl", "storageBuffer", "location"],
+    "Protein preparation": ["proteinRefId", "plasmidRefId", "complexMembers", "concentrationMgMl", "storageBuffer", "location"],
     Expression: ["expressionPlasmidRefId", "expressionStrain", "startDate", "harvestDate", "location"],
     Primers: ["primerId", "primerType", "primerSequence", "primerTm", "primerGcContent"],
     "Cryo-EM Grid": ["gridId", "sampleRefId", "gridStatus", "microscope", "sessionId"],
@@ -6067,6 +6085,20 @@ export default function Registry({
                     value={aliquotSizeUl}
                     onChange={(event) => setAliquotSizeUl(event.target.value)}
                   />
+                  <FloatingField
+                    className="registry-span-3"
+                    label="Theoretical protein"
+                    value={proteinRefId}
+                    onChange={(event) => setProteinRefId(event.target.value)}
+                    as="select"
+                  >
+                    <option value="">Select protein</option>
+                    {theoreticalProteinOptions.map((protein) => (
+                      <option key={protein.id} value={protein.id}>
+                        {protein.name}
+                      </option>
+                    ))}
+                  </FloatingField>
                   <FloatingField
                     className="registry-span-3"
                     label="Linked plasmid"

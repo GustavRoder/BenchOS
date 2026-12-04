@@ -868,7 +868,7 @@ async function enrichEncodedProteinsWithUniProtIds(input: {
     for (const candidate of rawCandidates) {
       const decision = await inferRegistryUniProtPrefill({
         name: candidate,
-        kind: "Protein preparation",
+        kind: "Protein",
         description: input.description,
         metadata: {
           ...(metadata as Record<string, unknown>),
@@ -7115,6 +7115,7 @@ const HIERARCHY_STAGE_ORDER: Record<string, number> = {
   primers: 0,
   primer: 0,
   plasmid: 1,
+  protein: 2,
   expression: 2,
   "protein preparation": 3
 };
@@ -11494,6 +11495,15 @@ async function resolveRegistryFieldValue(
       return meta?.sequenced ? "Yes" : "No";
     case "available":
       return meta?.available ? "Yes" : "No";
+    case "proteinRefId": {
+      const linkedId = meta?.proteinRefId;
+      if (!linkedId) return "";
+      const linked = await db.get<any>(
+        "SELECT name, metadata_json FROM registry_items WHERE id = ?",
+        linkedId
+      );
+      return linked?.name ? linked.name : `#${linkedId}`;
+    }
     case "plasmidRefId": {
       const linkedId = meta?.plasmidRefId;
       if (!linkedId) return "";
@@ -13647,6 +13657,7 @@ const registrySchema = z.object({
       molarExtinctionCoeff: z.number().optional(),
       storageBuffer: z.string().optional(),
       aliquotSizeUl: z.number().optional(),
+      proteinRefId: z.number().optional(),
       plasmidRefId: z.number().optional(),
       expressionSystem: z.string().optional(),
       species: z.string().optional(),
@@ -14084,6 +14095,7 @@ const registryImportTemplates: RegistryImportTemplateDefinition[] = [
     columns: registryImportBaseColumns.concat([
       { column: "aliquotLabel", label: "Aliquot Label", type: "string", metadataKey: "aliquotLabel" },
       { column: "proteinName", label: "Protein Name", type: "string", metadataKey: "proteinName" },
+      { column: "proteinRefName", label: "Theoretical Protein Name", type: "string", description: "Matches an existing Protein registry entry by name." },
       { column: "concentrationMgMl", label: "Concentration (mg/mL)", type: "number", metadataKey: "concentrationMgMl" },
       { column: "concentrationUm", label: "Concentration (uM)", type: "number", metadataKey: "concentrationUm" },
       { column: "a260a280", label: "A260/A280", type: "number", metadataKey: "a260a280" },
@@ -23804,6 +23816,13 @@ function buildRegistryImportPreviewRows(
     const expressionPlasmidIdLookup = String(rowMap.expressionPlasmidIdLookup ?? "");
     const virusName = String(rowMap.virusName ?? "");
     const sampleName = String(rowMap.sampleName ?? "");
+    const proteinRefName = String(rowMap.proteinRefName ?? "");
+
+    if (proteinRefName.trim()) {
+      const resolved = resolveImportLookupByName(lookupItems, proteinRefName, "Protein");
+      if (resolved.error) errors.push(`Protein lookup: ${resolved.error}`);
+      else if (resolved.item) (payload.metadata as Record<string, unknown>).proteinRefId = resolved.item.id;
+    }
 
     if (plasmidIdLookup.trim()) {
       const resolved = resolveImportLookupByPlasmidId(lookupItems, plasmidIdLookup);

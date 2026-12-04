@@ -459,6 +459,7 @@ export default function App() {
   const registryViewProps = {
     userId: data.user?.id ?? null,
     registry: data.registry,
+    lookupItems: data.universeRegistry,
     registryTotal: data.registryTotal,
     registryKindCounts: data.registryKindCounts,
     registryPage: data.registryPage,

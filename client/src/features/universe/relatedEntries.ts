@@ -28,7 +28,7 @@ type ProteinIdentity = {
   uniprotId?: string;
 };
 
-const REFERENCE_ID_FIELDS = ["plasmidRefId", "expressionPlasmidRefId"] as const;
+const REFERENCE_ID_FIELDS = ["proteinRefId", "plasmidRefId", "expressionPlasmidRefId"] as const;
 const STRONG_NAME_MATCH_THRESHOLD = 0.95;
 const SUGGESTED_NAME_MATCH_THRESHOLD = 0.8;
 

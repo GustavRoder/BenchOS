@@ -29,6 +29,7 @@ const plasmidFields: RegistryField[] = [
 
 const proteinPreparationFields: RegistryField[] = [
   { id: "aliquotLabel", label: "Aliquot label" },
+  { id: "proteinRefId", label: "Protein" },
   { id: "concentrationMgMl", label: "Concentration (mg/mL)" },
   { id: "concentrationUm", label: "Concentration (uM)" },
   { id: "a260a280", label: "A260/A280" },
@@ -225,6 +226,8 @@ export function getRegistryFieldValue(item: RegistryItem, field: string, registr
       return meta.storageBuffer ?? "";
     case "aliquotSizeUl":
       return meta.aliquotSizeUl != null ? `${meta.aliquotSizeUl}` : "";
+    case "proteinRefId":
+      return resolveRegistryName(meta.proteinRefId, registryItems);
     case "plasmidRefId":
       return resolveRegistryName(meta.plasmidRefId, registryItems);
     case "expressionSystem":
